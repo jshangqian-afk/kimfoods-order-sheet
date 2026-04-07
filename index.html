@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KimFoods 発注書生成アプリ</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #C0392B; --red-dark: #96281B; --red-light: #E8C5C1;
+    --bg: #F7F4F0; --surface: #FFFFFF; --surface2: #F0EDE8;
+    --border: #DDD8D0; --text: #1A1612; --text-muted: #8A837A;
+    --yellow: #F5C842; --green: #27AE60;
+    --mono: 'DM Mono', monospace; --sans: 'Noto Sans JP', sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:var(--sans); background:var(--bg); color:var(--text); min-height:100vh; }
+
+  header { background:var(--red); padding:0 32px; display:flex; align-items:center; height:56px; gap:16px; position:sticky; top:0; z-index:100; box-shadow:0 2px 12px rgba(192,57,43,.3); }
+  .logo-mark { width:32px; height:32px; background:white; border-radius:6px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; color:var(--red); letter-spacing:-1px; }
+  .logo-text { color:white; font-size:14px; font-weight:500; letter-spacing:.05em; }
+  .logo-sep { color:rgba(255,255,255,.4); margin:0 4px; }
+  .logo-sub { color:rgba(255,255,255,.7); font-size:12px; font-weight:300; }
+
+  nav { background:var(--surface); border-bottom:1px solid var(--border); padding:0 32px; display:flex; }
+  .tab { padding:14px 20px; font-size:13px; font-weight:500; color:var(--text-muted); cursor:pointer; border-bottom:2px solid transparent; transition:all .2s; white-space:nowrap; }
+  .tab:hover { color:var(--text); }
+  .tab.active { color:var(--red); border-bottom-color:var(--red); }
+
+  main { max-width:960px; margin:0 auto; padding:32px 24px; }
+  .page { display:none; }
+  .page.active { display:block; }
+
+  .section-title { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-muted); margin-bottom:12px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:24px; margin-bottom:20px; }
+
+  label { display:block; font-size:12px; font-weight:500; color:var(--text-muted); margin-bottom:6px; letter-spacing:.03em; }
+  select, input, textarea { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:6px; font-family:var(--sans); font-size:14px; color:var(--text); background:var(--surface); transition:border-color .15s; outline:none; }
+  select:focus, input:focus, textarea:focus { border-color:var(--red); box-shadow:0 0 0 3px rgba(192,57,43,.08); }
+  textarea { resize:vertical; min-height:80px; }
+
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  .form-row.three { grid-template-columns:1fr 1fr 1fr; }
+  .form-field { margin-bottom:16px; }
+
+  .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 18px; border-radius:6px; font-family:var(--sans); font-size:13px; font-weight:500; cursor:pointer; border:none; transition:all .15s; }
+  .btn-primary { background:var(--red); color:white; }
+  .btn-primary:hover { background:var(--red-dark); transform:translateY(-1px); box-shadow:0 4px 12px rgba(192,57,43,.3); }
+  .btn-secondary { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+  .btn-secondary:hover { background:var(--border); }
+  .btn-ghost { background:transparent; color:var(--text-muted); padding:6px 10px; }
+  .btn-ghost:hover { color:var(--red); background:var(--red-light); }
+  .btn-danger { background:transparent; color:#E74C3C; padding:6px 10px; }
+  .btn-danger:hover { background:#FDECEA; }
+  .btn-large { padding:14px 28px; font-size:15px; width:100%; justify-content:center; }
+
+  .preview-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; margin-bottom:20px; }
+  .preview-header { background:var(--surface2); border-bottom:1px solid var(--border); padding:14px 20px; display:flex; align-items:center; justify-content:space-between; }
+  .preview-header-title { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); }
+  .preview-body { padding:20px; }
+  .client-info-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+  .info-label { font-size:11px; color:var(--text-muted); margin-bottom:3px; font-weight:500; }
+  .info-value { font-size:14px; font-weight:500; }
+
+  .products-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .products-table th { background:var(--surface2); padding:8px 12px; text-align:left; font-size:11px; font-weight:700; letter-spacing:.05em; color:var(--text-muted); border-bottom:1px solid var(--border); }
+  .products-table td { padding:10px 12px; border-bottom:1px solid var(--surface2); vertical-align:middle; }
+  .products-table tr:last-child td { border-bottom:none; }
+  .products-table tr:hover td { background:var(--surface2); }
+
+  .tax-badge { display:inline-block; padding:2px 7px; border-radius:3px; font-size:10px; font-weight:700; font-family:var(--mono); }
+  .tax-8 { background:#EBF5FB; color:#2980B9; }
+  .tax-10 { background:#EAFAF1; color:#27AE60; }
+
+  .generate-area { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:24px; margin-bottom:20px; }
+  .result-area { background:#EAFAF1; border:1px solid #A9DFBF; border-radius:10px; padding:20px 24px; display:none; margin-bottom:20px; }
+  .result-area.show { display:block; }
+  .result-title { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--green); margin-bottom:12px; }
+  .result-url { background:white; border:1px solid #A9DFBF; border-radius:6px; padding:10px 14px; font-family:var(--mono); font-size:12px; color:var(--text-muted); word-break:break-all; margin-bottom:12px; }
+  .result-actions { display:flex; gap:10px; }
+
+  .master-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .master-table th { background:var(--surface2); padding:9px 14px; text-align:left; font-size:11px; font-weight:700; letter-spacing:.05em; color:var(--text-muted); border-bottom:1px solid var(--border); }
+  .master-table td { padding:11px 14px; border-bottom:1px solid var(--surface2); vertical-align:middle; }
+  .master-table tr:last-child td { border-bottom:none; }
+  .master-table tr:hover td { background:#FDFCFB; }
+  .actions-cell { display:flex; gap:4px; }
+
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; z-index:200; }
+  .modal-overlay.show { display:flex; }
+  .modal { background:var(--surface); border-radius:12px; width:480px; max-width:90vw; max-height:85vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .modal-header { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; background:var(--surface); }
+  .modal-title { font-size:15px; font-weight:700; }
+  .modal-body { padding:24px; }
+  .modal-footer { padding:16px 24px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:10px; }
+
+  .empty-state { text-align:center; padding:48px 24px; color:var(--text-muted); }
+  .empty-state .icon { font-size:40px; margin-bottom:12px; }
+  .empty-state p { font-size:14px; }
+
+  .notice { background:#FEF9E7; border:1px solid #F9E79F; border-radius:6px; padding:10px 14px; font-size:12px; color:#7D6608; margin-bottom:16px; display:flex; gap:8px; align-items:flex-start; }
+
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .spinner { width:18px; height:18px; border:2px solid rgba(255,255,255,.4); border-top-color:white; border-radius:50%; animation:spin .7s linear infinite; display:none; }
+  .loading .spinner { display:block; }
+  .loading .btn-label { display:none; }
+
+  .client-tag { display:inline-flex; align-items:center; gap:6px; background:var(--red-light); color:var(--red-dark); padding:3px 10px; border-radius:20px; font-size:12px; font-weight:500; }
+
+  .count-badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:700; }
+
+  @media (max-width:600px) {
+    main { padding:16px; }
+    .form-row { grid-template-columns:1fr; }
+    .form-row.three { grid-template-columns:1fr 1fr; }
+    nav { padding:0 16px; overflow-x:auto; }
+    header { padding:0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">KF</div>
+  <span class="logo-text">KimFoods</span>
+  <span class="logo-sep">／</span>
+  <span class="logo-sub">発注書生成システム</span>
+</header>
+
+<nav>
+  <div class="tab active" onclick="switchTab('generate',this)">📄 発注書生成</div>
+  <div class="tab" onclick="switchTab('clients',this)">🏢 発注先マスタ</div>
+  <div class="tab" onclick="switchTab('products',this)">🥬 商品マスタ</div>
+  <div class="tab" onclick="switchTab('settings',this)">⚙️ 自社情報・設定</div>
+</nav>
+
+<main>
+
+  <!-- PAGE 1: 発注書生成 -->
+  <div id="page-generate" class="page active">
+    <div class="card">
+      <label>発注先を選択</label>
+      <select id="client-select" onchange="onClientChange()">
+        <option value="">── 発注先を選んでください ──</option>
+      </select>
+    </div>
+
+    <div id="preview-section" style="display:none;">
+      <div class="preview-card">
+        <div class="preview-header">
+          <span class="preview-header-title">発注先情報プレビュー</span>
+          <span class="client-tag" id="preview-tag">🏢 </span>
+        </div>
+        <div class="preview-body">
+          <div class="client-info-grid">
+            <div class="info-item">
+              <div class="info-label">会社名</div>
+              <div class="info-value" id="preview-company">—</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">担当者</div>
+              <div class="info-value" id="preview-contact">—</div>
+            </div>
+          </div>
+          <div class="section-title">発注商品</div>
+          <table class="products-table">
+            <thead><tr><th>品名</th><th>量目</th><th>単価</th><th>入数</th><th>賞味期限</th><th>税率</th></tr></thead>
+            <tbody id="preview-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="generate-area">
+        <div class="notice">⚠️ 生成されたスプレッドシートは「リンクを知っている人が編集可能」で共有されます。他社には絶対に送らないでください。</div>
+        <button class="btn btn-primary btn-large" id="generate-btn" onclick="generateSheet()">
+          <span class="btn-label">🚀 発注書スプレッドシートを生成する</span>
+          <span class="spinner"></span>
+        </button>
+      </div>
+
+      <div class="result-area" id="result-area">
+        <div class="result-title">✅ スプレッドシートが生成されました</div>
+        <div class="result-url" id="result-url"></div>
+        <div class="result-actions">
+          <button class="btn btn-primary" onclick="copyUrl()">📋 URLをコピー</button>
+          <button class="btn btn-secondary" onclick="openSheet()">🔗 シートを開く</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="no-client-state" class="empty-state">
+      <div class="icon">📋</div>
+      <p>発注先を選択すると<br>発注書スプレッドシートを生成できます</p>
+    </div>
+  </div>
+
+  <!-- PAGE 2: 発注先マスタ -->
+  <div id="page-clients" class="page">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
+      <div>
+        <div class="section-title">発注先マスタ</div>
+        <p style="font-size:13px; color:var(--text-muted);">発注先企業の情報を管理します</p>
+      </div>
+      <button class="btn btn-primary" onclick="openClientModal()">＋ 発注先を追加</button>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table class="master-table">
+        <thead><tr><th>会社名</th><th>担当者</th><th>FAX番号</th><th>商品数</th><th></th></tr></thead>
+        <tbody id="clients-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PAGE 3: 商品マスタ -->
+  <div id="page-products" class="page">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
+      <div>
+        <div class="section-title">商品マスタ</div>
+        <p style="font-size:13px; color:var(--text-muted);">発注先ごとに商品・運賃を設定します</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="form-field" style="margin:0;">
+        <label>発注先を選択</label>
+        <select id="product-client-select" onchange="renderProductsPage()"></select>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+      <div class="section-title" style="margin:0;">商品一覧</div>
+      <button class="btn btn-primary" onclick="openProductModal(null)">＋ 商品を追加</button>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden; margin-bottom:20px;">
+      <table class="master-table">
+        <thead><tr><th>品名</th><th>量目</th><th>単価（税別）</th><th>入数</th><th>賞味期限</th><th>発注ルール</th><th>税率</th><th></th></tr></thead>
+        <tbody id="products-tbody"></tbody>
+      </table>
+    </div>
+    <div class="section-title">運賃設定</div>
+    <div class="card" id="freight-card">
+      <div class="form-row three">
+        <div class="form-field">
+          <label>運賃（税別）</label>
+          <input type="number" id="freight-price" value="890">
+        </div>
+        <div class="form-field">
+          <label>税率</label>
+          <select id="freight-tax"><option value="10">10%</option><option value="8">8%</option></select>
+        </div>
+        <div class="form-field">
+          <label>適用エリア</label>
+          <input type="text" id="freight-area" value="関東・信越・中部・南東北エリア">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="btn btn-primary" onclick="saveFreight()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 4: 自社情報・設定 -->
+  <div id="page-settings" class="page">
+    <div class="section-title">自社情報</div>
+    <div class="card">
+      <div class="form-row">
+        <div class="form-field"><label>会社名</label><input id="s-company" type="text" value="株式会社キムフーズ"></div>
+        <div class="form-field"><label>代表者名</label><input id="s-rep" type="text" value="代表取締役　金　愼"></div>
+      </div>
+      <div class="form-field"><label>住所</label><input id="s-address" type="text" value="長野県上田市古里80-18"></div>
+      <div class="form-row">
+        <div class="form-field"><label>電話番号</label><input id="s-tel" type="text" placeholder="0268-XX-XXXX"></div>
+        <div class="form-field"><label>FAX番号</label><input id="s-fax" type="text" placeholder="0268-XX-XXXX"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;"><button class="btn btn-primary" onclick="saveMyInfo()">保存</button></div>
+    </div>
+    <div class="section-title">GAS設定</div>
+    <div class="card">
+      <div class="notice">⚙️ GASをデプロイして、発行されたウェブアプリURLをここに入力してください。</div>
+      <div class="form-field"><label>GAS ウェブアプリURL</label><input id="gas-url" type="url" placeholder="https://script.google.com/macros/s/XXXXXXX/exec" onchange="saveGasUrl()"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span id="gas-status" style="font-size:12px; color:var(--text-muted);">未設定</span>
+        <button class="btn btn-secondary" onclick="testGas()">接続テスト</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL: 発注先 -->
+<div class="modal-overlay" id="client-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="client-modal-title">発注先を追加</span>
+      <button class="btn btn-ghost" onclick="closeModal('client-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="c-id">
+      <div class="form-row">
+        <div class="form-field"><label>会社名 *</label><input id="c-company" type="text" placeholder="ホテルオークラエンタープライズ"></div>
+        <div class="form-field"><label>担当者名</label><input id="c-contact" type="text" placeholder="鈴木"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label>FAX番号</label><input id="c-fax" type="text" placeholder="03-XXXX-XXXX"></div>
+        <div class="form-field"><label>メールアドレス</label><input id="c-email" type="email" placeholder="xxx@hotel.co.jp"></div>
+      </div>
+      <div class="form-field"><label>備考</label><textarea id="c-note" placeholder="特記事項など"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('client-modal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveClient()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: 商品 -->
+<div class="modal-overlay" id="product-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="product-modal-title">商品を追加</span>
+      <button class="btn btn-ghost" onclick="closeModal('product-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="p-id">
+      <div class="form-row">
+        <div class="form-field"><label>品名 *</label><input id="p-name" type="text" placeholder="白菜キムチ（刻み）"></div>
+        <div class="form-field"><label>量目</label><input id="p-weight" type="text" placeholder="１kg"></div>
+      </div>
+      <div class="form-row three">
+        <div class="form-field"><label>単価（税別）</label><input id="p-price" type="number" placeholder="920"></div>
+        <div class="form-field"><label>税率</label><select id="p-tax"><option value="8">8%（軽減税率）</option><option value="10">10%</option></select></div>
+        <div class="form-field"><label>入数</label><input id="p-quantity" type="text" placeholder="１kg×３袋"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label>賞味期限</label><input id="p-expiry" type="text" placeholder="D+14"></div>
+        <div class="form-field"><label>発注日ルール</label><input id="p-rule" type="text" placeholder="前々日"></div>
+      </div>
+      <div class="form-field"><label>JANコード</label><input id="p-jan" type="text" placeholder="なし"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('product-modal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveProduct()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════
+// データストア（localStorage）
+// ═══════════════════════════════
+function load(key, def) {
+  try { return JSON.parse(localStorage.getItem(key)) || def; } catch { return def; }
+}
+function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+let clients  = load('kf_clients', [
+  { id:1, company:'ホテルオークラエンタープライズ', contact:'鈴木', fax:'03-XXXX-XXXX', email:'', note:'' }
+]);
+let products = load('kf_products', {
+  1: [
+    { id:1, name:'白菜キムチ（刻み）', weight:'１kg', price:920, tax:8, quantity:'１kg×３袋', expiry:'D+14', rule:'前々日', jan:'なし' },
+    { id:2, name:'カクテギ（刻み）',   weight:'１kg', price:920, tax:8, quantity:'１kg×３袋', expiry:'D+14', rule:'前々日', jan:'なし' }
+  ]
+});
+let freights = load('kf_freights', { 1: { price:890, tax:10, area:'関東・信越・中部・南東北エリア' } });
+let myInfo   = load('kf_myinfo', { company:'株式会社キムフーズ', rep:'代表取締役　金　愼', address:'長野県上田市古里80-18', tel:'', fax:'' });
+
+function persist() {
+  save('kf_clients', clients);
+  save('kf_products', products);
+  save('kf_freights', freights);
+}
+
+// ═══════════════════════════════
+// タブ切替
+// ═══════════════════════════════
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('page-' + tab).classList.add('active');
+  if (tab === 'generate') renderGeneratePage();
+  if (tab === 'clients')  renderClientsPage();
+  if (tab === 'products') renderProductsPage();
+}
+
+// ═══════════════════════════════
+// 発注書生成ページ
+// ═══════════════════════════════
+function renderGeneratePage() {
+  const sel = document.getElementById('client-select');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">── 発注先を選んでください ──</option>';
+  clients.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.company + (c.contact ? '（' + c.contact + '様）' : '');
+    sel.appendChild(opt);
+  });
+  if (cur) sel.value = cur;
+  onClientChange();
+}
+
+function onClientChange() {
+  const val = parseInt(document.getElementById('client-select').value);
+  document.getElementById('preview-section').style.display = val ? 'block' : 'none';
+  document.getElementById('no-client-state').style.display = val ? 'none' : 'block';
+  document.getElementById('result-area').classList.remove('show');
+  if (!val) return;
+
+  const c = clients.find(x => x.id === val);
+  document.getElementById('preview-tag').textContent = '🏢 ' + c.company;
+  document.getElementById('preview-company').textContent = c.company;
+  document.getElementById('preview-contact').textContent = c.contact ? c.contact + ' 様' : '—';
+
+  const prods = products[val] || [];
+  const freight = freights[val] || null;
+  const tbody = document.getElementById('preview-tbody');
+  tbody.innerHTML = '';
+  prods.forEach(p => {
+    tbody.innerHTML += `<tr>
+      <td><strong>${p.name}</strong></td>
+      <td>${p.weight}</td>
+      <td>¥${p.price.toLocaleString()}</td>
+      <td>${p.quantity}</td>
+      <td>${p.expiry}</td>
+      <td><span class="tax-badge tax-${p.tax}">${p.tax}%</span></td>
+    </tr>`;
+  });
+  if (freight) {
+    tbody.innerHTML += `<tr style="background:#FDFCFB;">
+      <td colspan="2"><span style="color:var(--text-muted); font-size:12px;">運賃</span></td>
+      <td>¥${freight.price.toLocaleString()}</td>
+      <td colspan="2"><span style="color:var(--text-muted); font-size:12px;">${freight.area}</span></td>
+      <td><span class="tax-badge tax-${freight.tax}">${freight.tax}%</span></td>
+    </tr>`;
+  }
+}
+
+function generateSheet() {
+  const gasUrl = load('kf_gas_url', '');
+  if (!gasUrl) { alert('GAS ウェブアプリURLが未設定です。「自社情報・設定」タブで設定してください。'); return; }
+
+  const cid = parseInt(document.getElementById('client-select').value);
+  const client = clients.find(x => x.id === cid);
+  if (!client) return;
+
+  const prods = products[cid] || [];
+  if (!prods.length) { alert('この発注先には商品が登録されていません。'); return; }
+
+  const freight = freights[cid] || null;
+
+  const payload = {
+    action: 'create',
+    myInfo: myInfo,
+    client: client,
+    products: prods,
+    freight: freight
+  };
+
+  const btn = document.getElementById('generate-btn');
+  btn.classList.add('loading'); btn.disabled = true;
+
+  fetch(gasUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(payload)
+  })
+  .then(res => res.json())
+  .then(data => {
+    btn.classList.remove('loading'); btn.disabled = false;
+    if (data.status === 'ok' && data.url) {
+      document.getElementById('result-url').textContent = data.url;
+      document.getElementById('result-area').classList.add('show');
+      document.getElementById('result-area').scrollIntoView({ behavior:'smooth' });
+    } else {
+      alert('生成に失敗しました: ' + (data.message || '不明なエラー'));
+    }
+  })
+  .catch(err => {
+    btn.classList.remove('loading'); btn.disabled = false;
+    alert('通信エラー: ' + err.message);
+  });
+}
+
+function copyUrl() {
+  const url = document.getElementById('result-url').textContent;
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = event.target;
+    btn.textContent = '✅ コピーしました';
+    setTimeout(() => btn.textContent = '📋 URLをコピー', 2000);
+  });
+}
+function openSheet() { window.open(document.getElementById('result-url').textContent, '_blank'); }
+
+// ═══════════════════════════════
+// 発注先マスタページ
+// ═══════════════════════════════
+function renderClientsPage() {
+  const tbody = document.getElementById('clients-tbody');
+  tbody.innerHTML = '';
+  if (!clients.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">発注先がありません</td></tr>';
+    return;
+  }
+  clients.forEach(c => {
+    const count = (products[c.id] || []).length;
+    const badge = count > 0
+      ? `<span class="count-badge" style="background:var(--red-light);color:var(--red-dark);">${count}商品</span>`
+      : `<span class="count-badge" style="background:var(--surface2);color:var(--text-muted);">0商品</span>`;
+    tbody.innerHTML += `<tr>
+      <td><strong>${c.company}</strong></td>
+      <td>${c.contact ? c.contact + ' 様' : '—'}</td>
+      <td style="font-family:var(--mono); font-size:12px; color:var(--text-muted);">${c.fax || '—'}</td>
+      <td>${badge}</td>
+      <td><div class="actions-cell">
+        <button class="btn btn-ghost" onclick="openClientModal(${c.id})">編集</button>
+        <button class="btn btn-danger" onclick="deleteClient(${c.id})">削除</button>
+      </div></td>
+    </tr>`;
+  });
+}
+
+function openClientModal(id) {
+  document.getElementById('c-id').value = id || '';
+  document.getElementById('client-modal-title').textContent = id ? '発注先を編集' : '発注先を追加';
+  if (id) {
+    const c = clients.find(x => x.id === id);
+    document.getElementById('c-company').value = c.company;
+    document.getElementById('c-contact').value = c.contact;
+    document.getElementById('c-fax').value = c.fax;
+    document.getElementById('c-email').value = c.email;
+    document.getElementById('c-note').value = c.note;
+  } else {
+    ['c-company','c-contact','c-fax','c-email','c-note'].forEach(id => document.getElementById(id).value = '');
+  }
+  document.getElementById('client-modal').classList.add('show');
+}
+
+function saveClient() {
+  const id = parseInt(document.getElementById('c-id').value);
+  const data = {
+    company: document.getElementById('c-company').value.trim(),
+    contact: document.getElementById('c-contact').value.trim(),
+    fax:     document.getElementById('c-fax').value.trim(),
+    email:   document.getElementById('c-email').value.trim(),
+    note:    document.getElementById('c-note').value.trim(),
+  };
+  if (!data.company) { alert('会社名は必須です'); return; }
+  if (id) {
+    const c = clients.find(x => x.id === id);
+    Object.assign(c, data);
+  } else {
+    const newId = Date.now();
+    clients.push({ id: newId, ...data });
+    if (!products[newId]) products[newId] = [];
+  }
+  persist();
+  closeModal('client-modal');
+  renderClientsPage();
+  renderGeneratePage();
+}
+
+function deleteClient(id) {
+  if (!confirm('この発注先と関連する商品データをすべて削除しますか？')) return;
+  clients = clients.filter(c => c.id !== id);
+  delete products[id];
+  delete freights[id];
+  persist();
+  renderClientsPage();
+  renderGeneratePage();
+}
+
+// ═══════════════════════════════
+// 商品マスタページ
+// ═══════════════════════════════
+function renderProductsPage() {
+  const sel = document.getElementById('product-client-select');
+  const cur = parseInt(sel.value) || (clients[0] && clients[0].id);
+  sel.innerHTML = '';
+  clients.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.company + (c.contact ? '（' + c.contact + '様）' : '');
+    sel.appendChild(opt);
+  });
+  if (cur) sel.value = cur;
+
+  const cid = parseInt(sel.value);
+  const prods = products[cid] || [];
+  const tbody = document.getElementById('products-tbody');
+  tbody.innerHTML = '';
+  if (!prods.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:32px; color:var(--text-muted);">商品がありません。「＋ 商品を追加」から追加してください。</td></tr>';
+  } else {
+    prods.forEach(p => {
+      tbody.innerHTML += `<tr>
+        <td><strong>${p.name}</strong></td>
+        <td>${p.weight}</td>
+        <td style="font-family:var(--mono);">¥${p.price.toLocaleString()}</td>
+        <td>${p.quantity}</td>
+        <td>${p.expiry}</td>
+        <td>${p.rule}</td>
+        <td><span class="tax-badge tax-${p.tax}">${p.tax}%</span></td>
+        <td><div class="actions-cell">
+          <button class="btn btn-ghost" onclick="openProductModal(${p.id})">編集</button>
+          <button class="btn btn-danger" onclick="deleteProduct(${p.id})">削除</button>
+        </div></td>
+      </tr>`;
+    });
+  }
+
+  // 運賃
+  const f = freights[cid] || { price: 0, tax: 10, area: '' };
+  document.getElementById('freight-price').value = f.price;
+  document.getElementById('freight-tax').value   = f.tax;
+  document.getElementById('freight-area').value  = f.area;
+}
+
+function openProductModal(id) {
+  document.getElementById('p-id').value = id || '';
+  document.getElementById('product-modal-title').textContent = id ? '商品を編集' : '商品を追加';
+  const cid = parseInt(document.getElementById('product-client-select').value);
+  const prods = products[cid] || [];
+  if (id) {
+    const p = prods.find(x => x.id === id);
+    document.getElementById('p-name').value     = p.name;
+    document.getElementById('p-weight').value   = p.weight;
+    document.getElementById('p-price').value    = p.price;
+    document.getElementById('p-tax').value      = p.tax;
+    document.getElementById('p-quantity').value = p.quantity;
+    document.getElementById('p-expiry').value   = p.expiry;
+    document.getElementById('p-rule').value     = p.rule;
+    document.getElementById('p-jan').value      = p.jan;
+  } else {
+    ['p-name','p-weight','p-price','p-quantity','p-expiry','p-rule','p-jan'].forEach(i => document.getElementById(i).value = '');
+    document.getElementById('p-tax').value = 8;
+  }
+  document.getElementById('product-modal').classList.add('show');
+}
+
+function saveProduct() {
+  const id  = parseInt(document.getElementById('p-id').value);
+  const cid = parseInt(document.getElementById('product-client-select').value);
+  const data = {
+    name:     document.getElementById('p-name').value.trim(),
+    weight:   document.getElementById('p-weight').value.trim(),
+    price:    parseInt(document.getElementById('p-price').value) || 0,
+    tax:      parseInt(document.getElementById('p-tax').value),
+    quantity: document.getElementById('p-quantity').value.trim(),
+    expiry:   document.getElementById('p-expiry').value.trim(),
+    rule:     document.getElementById('p-rule').value.trim(),
+    jan:      document.getElementById('p-jan').value.trim(),
+  };
+  if (!data.name) { alert('品名は必須です'); return; }
+  if (!products[cid]) products[cid] = [];
+  if (id) {
+    const p = products[cid].find(x => x.id === id);
+    Object.assign(p, data);
+  } else {
+    products[cid].push({ id: Date.now(), ...data });
+  }
+  persist();
+  closeModal('product-modal');
+  renderProductsPage();
+}
+
+function deleteProduct(id) {
+  if (!confirm('この商品を削除しますか？')) return;
+  const cid = parseInt(document.getElementById('product-client-select').value);
+  products[cid] = (products[cid] || []).filter(p => p.id !== id);
+  persist();
+  renderProductsPage();
+}
+
+function saveFreight() {
+  const cid = parseInt(document.getElementById('product-client-select').value);
+  freights[cid] = {
+    price: parseInt(document.getElementById('freight-price').value) || 0,
+    tax:   parseInt(document.getElementById('freight-tax').value),
+    area:  document.getElementById('freight-area').value.trim(),
+  };
+  persist();
+  const btn = event.target;
+  btn.textContent = '✅ 保存しました';
+  setTimeout(() => btn.textContent = '保存', 1500);
+}
+
+// ═══════════════════════════════
+// 自社情報
+// ═══════════════════════════════
+function saveMyInfo() {
+  myInfo = {
+    company: document.getElementById('s-company').value,
+    rep:     document.getElementById('s-rep').value,
+    address: document.getElementById('s-address').value,
+    tel:     document.getElementById('s-tel').value,
+    fax:     document.getElementById('s-fax').value,
+  };
+  save('kf_myinfo', myInfo);
+  const btn = event.target;
+  btn.textContent = '✅ 保存しました';
+  setTimeout(() => btn.textContent = '保存', 1500);
+}
+
+function saveGasUrl() {
+  const url = document.getElementById('gas-url').value.trim();
+  save('kf_gas_url', url);
+  const st = document.getElementById('gas-status');
+  st.textContent = url ? '✅ URL保存済み' : '未設定';
+  st.style.color = url ? 'var(--green)' : 'var(--text-muted)';
+}
+
+function testGas() {
+  const url = document.getElementById('gas-url').value.trim();
+  save('kf_gas_url', url);
+  const st = document.getElementById('gas-status');
+  if (!url) { st.textContent = '❌ URLが未入力です'; st.style.color = '#E74C3C'; return; }
+  st.textContent = '接続中…'; st.style.color = 'var(--text-muted)';
+  fetch(url + '?action=ping', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'ping' }) })
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'ok') {
+        st.textContent = '✅ 接続成功'; st.style.color = 'var(--green)';
+      } else {
+        st.textContent = '⚠️ 応答が不正です'; st.style.color = '#E74C3C';
+      }
+    })
+    .catch(() => {
+      st.textContent = '⚠️ 接続できませんでした（デプロイ設定を確認してください）'; st.style.color = '#E74C3C';
+    });
+}
+
+// ═══════════════════════════════
+// モーダル共通
+// ═══════════════════════════════
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', function(e) { if (e.target === this) this.classList.remove('show'); });
+});
+
+// ═══════════════════════════════
+// 初期化
+// ═══════════════════════════════
+renderGeneratePage();
+renderClientsPage();
+
+// GAS URL復元
+(function() {
+  const savedUrl = load('kf_gas_url', '');
+  if (savedUrl) {
+    document.getElementById('gas-url').value = savedUrl;
+    document.getElementById('gas-status').textContent = '✅ URL保存済み';
+    document.getElementById('gas-status').style.color = 'var(--green)';
+  }
+})();
+</script>
+</body>
+</html>
